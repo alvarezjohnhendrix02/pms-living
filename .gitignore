@@ -1,2 +1,4 @@
 node_modules/
 *.log
+# camera tests with real people stay on this laptop
+tests/me/

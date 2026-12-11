@@ -109,7 +109,7 @@ export async function encodeMp4(canvas, count, fps, paint) {
   enc.configure(setup)
   const step = Math.round(1_000_000 / fps)
   for (let i = 0; i < count && !failed; i++) {
-    paint(i)
+    await paint(i)
     const f = new VideoFrame(canvas, { timestamp: i * step, duration: step })
     enc.encode(f, { keyFrame: i % fps === 0 })
     f.close()

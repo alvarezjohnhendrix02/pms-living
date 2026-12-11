@@ -31,6 +31,12 @@ ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 code { background: #f3e8da; padding: 1px 5px; border-radius: 4px; }
 #qr { width: 180px; height: 180px; image-rendering: pixelated; border: 1px solid var(--line); background: #fff; }
 .done { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.cam-stage { position: relative; width: min(640px, 100%); overflow: hidden; background: #000; border-radius: 8px; }
+.cam-stage video, .cam-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cam-stage video { transform: scaleX(-1); }
+#camCount { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 800 clamp(40px, 12vw, 140px)/1 Montserrat, Arial; text-shadow: 0 0 18px rgba(0,0,0,.8); text-align: center; pointer-events: none; }
+#camCount.small { font-size: clamp(20px, 4vw, 34px); }
+#camFlash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -44,6 +50,12 @@ code { background: #f3e8da; padding: 1px 5px; border-radius: 4px; }
       <label for="stripFile">Strip image (PMS Beta → Photos → the session → Files → the strip "design")<input type="file" id="stripFile" accept="image/*"></label>
       <button type="button" class="ghost" id="sampleBtn">Make a sample strip</button>
       <button type="button" class="ghost" id="livingBtn">Make a Living strip</button>
+      <button type="button" id="camBtn">Take Photos with This Camera</button>
+    </div>
+    <div id="cam" hidden>
+      <div class="cam-stage" id="camStage"><video id="camVideo" playsinline muted></video><canvas id="camShot" hidden></canvas><div id="camCount"></div><div id="camFlash"></div></div>
+      <div class="row" style="margin-top: 12px"><button type="button" id="camStart">Start: 4 Photos</button><button type="button" class="ghost" id="camClose">Close the Camera</button></div>
+      <p class="muted" id="camInfo"></p>
     </div>
     <p class="muted" id="stripInfo">No strip yet.</p>
   </section>
@@ -169,6 +181,7 @@ $('layoutSel').addEventListener('change', chooseLayout)
 $('layoutPick').addEventListener('change', chooseLayout)
 
 $('stripFile').addEventListener('change', async () => {
+  taken = null
   const f = $('stripFile').files[0]
   if (!f) return
   strip = await loadImage(URL.createObjectURL(f))
@@ -224,8 +237,8 @@ const LIVING_MARGIN = 48 // 4 mm of patterned border round the photos
 const LIVING_GAP = 32
 const LIVING_QR = { x: 40, y: 1800 - LIVING_FOOTER + 24, w: 260, h: 260 } // the QR differs on every strip, so the design-only target covers it
 const SITE = location.hostname.endsWith('github.io') ? location.href.replace(/[^/]*$/, '') : 'https://alvarezjohnhendrix02.github.io/pms-living/'
-$('livingBtn').addEventListener('click', async () => {
-  const name = $('testName').value.trim() || 'living'
+async function makeLivingStrip(photos = null, fallback = 'living') {
+  const name = $('testName').value.trim() || fallback
   $('testName').value = name
   const c = document.createElement('canvas')
   c.width = 600
@@ -263,7 +276,7 @@ $('livingBtn').addEventListener('click', async () => {
       ctx.stroke()
     } else ctx.fillRect(px - s / 3, py - s / 3, (s * 2) / 3, (s * 2) / 3)
   }
-  boxes4.forEach((b, i) => drawArt(ctx, b, i, rnd))
+  boxes4.forEach((b, i) => (photos ? ctx.drawImage(photos[i], b.x * 600, b.y * 1800, b.w * 600, b.h * 1800) : drawArt(ctx, b, i, rnd)))
   // Living QR: white quiet zone, then the code
   const url = `${SITE}?t=${encodeURIComponent(name)}`
   ctx.fillStyle = '#fff'
@@ -295,9 +308,14 @@ $('livingBtn').addEventListener('click', async () => {
   $('stripInfo').textContent = `Living strip: 600 × 1800 px (2 × 6 in at 300 dpi). Its QR opens ${url}`
   $('layoutSel').value = 'living'
   chooseLayout()
+}
+$('livingBtn').addEventListener('click', () => {
+  taken = null
+  makeLivingStrip()
 })
 
 $('sampleBtn').addEventListener('click', async () => {
+  taken = null
   const c = document.createElement('canvas')
   c.width = 600
   c.height = 1800
@@ -483,6 +501,16 @@ async function stripClip() {
   c.height = Math.round((H * k) / 2) * 2
   const ctx = c.getContext('2d')
   const ease = (t) => 1 - Math.pow(1 - t, 3)
+  if (taken) {
+    return encodeMp4(c, takenLength(), CAM.fps, async (i) => {
+      ctx.drawImage(strip, 0, 0, c.width, c.height)
+      for (const b of boxes) {
+        const f = await takenFrame(b.photo, Math.min(i, taken.clips[b.photo - 1].length + CAM.holdFrames - 1))
+        ctx.drawImage(f.img, b.x * c.width, b.y * c.height, b.w * c.width, b.h * c.height)
+        f.done()
+      }
+    })
+  }
   return encodeMp4(c, CLIP.seconds * CLIP.fps, CLIP.fps, (i) => {
     const t = i / CLIP.fps
     ctx.drawImage(strip, 0, 0, c.width, c.height)
@@ -515,6 +543,140 @@ async function stripClip() {
       ctx.fillText(`Getting ready · photo ${b.photo}`, x + w / 2, y + h - 20)
       ctx.restore()
     })
+  })
+}
+
+// Take Photos with This Camera (owner, Dec 11: "use my laptop's camera and take a photo with me"): a short booth
+// session. Each photo: 0.5 s Get ready + a 3-2-1 countdown, all recorded at 30 frames a second (the getting ready =
+// that photo's clip), then the photo. Mirrored like the booth's live view. Then the Living strip is drawn with the
+// photos and the test is made with the real clips. These tests stay on this laptop (tests/me is in .gitignore).
+const CAM = { fps: 30, readyMs: 500, count: 3, clipW: 640, photoW: 1008, holdFrames: 15, previewMs: 1300 }
+let taken = null // { clips: Blob[][] (JPEG frames per photo), photos: HTMLCanvasElement[] }
+let camStream = null
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const livingBox = () => standardStrip(4, LIVING_FOOTER, LIVING_MARGIN, LIVING_GAP)[0]
+const boxAspect = () => (livingBox().w * 600) / (livingBox().h * 1800)
+function camGrab(canvas) {
+  const v = $('camVideo')
+  const a = canvas.width / canvas.height
+  let sw = v.videoWidth
+  let sh = sw / a
+  if (sh > v.videoHeight) [sh, sw] = [v.videoHeight, v.videoHeight * a]
+  const ctx = canvas.getContext('2d')
+  ctx.save()
+  ctx.translate(canvas.width, 0)
+  ctx.scale(-1, 1)
+  ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height)
+  ctx.restore()
+}
+function sized(w) {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = Math.round(w / boxAspect() / 2) * 2
+  return c
+}
+function recordFrames(ms) {
+  const c = sized(CAM.clipW)
+  const count = Math.round((ms / 1000) * CAM.fps)
+  const out = []
+  const t0 = performance.now()
+  return new Promise((resolve) => {
+    const tick = () => {
+      camGrab(c)
+      out.push(new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)))
+      if (out.length >= count) return void Promise.all(out).then(resolve)
+      setTimeout(tick, Math.max(0, t0 + (out.length * 1000) / CAM.fps - performance.now()))
+    }
+    tick()
+  })
+}
+function camSay(text, small = false) {
+  $('camCount').textContent = text
+  $('camCount').classList.toggle('small', small)
+}
+function camStop() {
+  camStream?.getTracks().forEach((t) => t.stop())
+  camStream = null
+  $('cam').hidden = true
+}
+$('camBtn').addEventListener('click', async () => {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, audio: false })
+  } catch (e) {
+    $('stripInfo').textContent = `The camera did not open (${e?.name || e}). Allow the camera for this page and try again.`
+    return
+  }
+  const v = $('camVideo')
+  v.srcObject = camStream
+  await v.play()
+  $('camStage').style.aspectRatio = `${boxAspect()}`
+  $('camShot').hidden = true
+  camSay('')
+  $('cam').hidden = false
+  const s = camStream.getVideoTracks()[0].getSettings()
+  $('camInfo').textContent = `Camera: ${camStream.getVideoTracks()[0].label || 'this camera'}, ${s.width} × ${s.height}, ${Math.round(s.frameRate || 0)} frames a second. The picture shows exactly what each photo keeps.`
+  $('camStart').disabled = false
+})
+$('camClose').addEventListener('click', camStop)
+$('camStart').addEventListener('click', async () => {
+  $('camStart').disabled = true
+  $('camClose').disabled = true
+  const clips = []
+  const photos = []
+  for (let n = 0; n < 4; n++) {
+    $('camShot').hidden = true
+    const rec = recordFrames(CAM.readyMs + CAM.count * 1000)
+    camSay(`Get ready · photo ${n + 1} of 4`, true)
+    await wait(CAM.readyMs)
+    for (let k = CAM.count; k > 0; k--) {
+      camSay(String(k))
+      await wait(1000)
+    }
+    const photo = sized(CAM.photoW)
+    camGrab(photo)
+    camSay('')
+    $('camFlash').style.transition = 'none'
+    $('camFlash').style.opacity = '1'
+    requestAnimationFrame(() => {
+      $('camFlash').style.transition = ''
+      $('camFlash').style.opacity = '0'
+    })
+    clips.push(await rec)
+    photos.push(photo)
+    const shot = $('camShot')
+    shot.width = photo.width
+    shot.height = photo.height
+    shot.getContext('2d').drawImage(photo, 0, 0)
+    shot.hidden = false
+    await wait(CAM.previewMs)
+  }
+  camStop()
+  $('camStart').disabled = false
+  $('camClose').disabled = false
+  taken = { clips, photos }
+  $('testName').value = 'me' // always the private test: tests/me never goes online
+  await makeLivingStrip(photos, 'me')
+  $('stripInfo').textContent = `Your Living strip: 4 photos, each with ${clips[0].length} frames of getting ready. Making the test files…`
+  ready()
+  if (!$('makeBtn').disabled) $('makeBtn').click()
+})
+// One frame of a taken photo's clip; after the getting ready, the photo itself (so it ends on exactly what is printed).
+async function takenFrame(photo, i) {
+  const f = taken.clips[photo - 1]
+  if (i < f.length) {
+    const b = await createImageBitmap(f[i])
+    return { img: b, done: () => b.close() }
+  }
+  return { img: taken.photos[photo - 1], done: () => {} }
+}
+const takenLength = () => Math.max(...taken.clips.map((f) => f.length)) + CAM.holdFrames
+async function realClip(photo) {
+  const c = sized(CAM.clipW)
+  const ctx = c.getContext('2d')
+  return encodeMp4(c, taken.clips[photo - 1].length + CAM.holdFrames, CAM.fps, async (i) => {
+    const f = await takenFrame(photo, i)
+    ctx.drawImage(f.img, 0, 0, c.width, c.height)
+    f.done()
   })
 }
 
@@ -573,7 +735,7 @@ $('makeBtn').addEventListener('click', async () => {
     const clipInfo = []
     for (const [n, photo] of photos.entries()) {
       status(`Making test clip ${n + 1} of ${photos.length}…`)
-      const clip = await testClip(boxes.find((b) => b.photo === photo), photo)
+      const clip = taken ? await realClip(photo) : await testClip(boxes.find((b) => b.photo === photo), photo)
       files.push([`clip-${photo}.mp4`, clip])
       clipInfo.push(kb(clip))
       $('prog').value = 70 + (25 * (n + 1)) / photos.length
@@ -609,7 +771,7 @@ $('makeBtn').addEventListener('click', async () => {
     const info = {
       app: 'PMS Living Photostrips', version: 1, kind: 'AR0 test', name, made: new Date().toISOString(),
       strip: 'strip.jpg', stripClip: 'strip-clip.mp4', target: 'target.mind', ...(designTarget && { designTarget: 'target-design.mind' }), aspect: strip.naturalHeight / strip.naturalWidth,
-      clip: { seconds: CLIP.seconds, fps: CLIP.fps, hold: 1 },
+      clip: taken ? { seconds: takenLength() / CAM.fps, fps: CAM.fps, hold: CAM.holdFrames / CAM.fps, real: true } : { seconds: CLIP.seconds, fps: CLIP.fps, hold: 1 },
       photos: photos.map((photo) => ({ photo, clip: `clip-${photo}.mp4`, boxes: boxes.filter((b) => b.photo === photo).map(({ x, y, w, h, rotate }) => ({ x, y, w, h, rotate })) })),
     }
     files.unshift(['ar.json', new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' })])
