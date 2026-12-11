@@ -43,6 +43,7 @@ code { background: #f3e8da; padding: 1px 5px; border-radius: 4px; }
     <div class="row">
       <label for="stripFile">Strip image (PMS Beta → Photos → the session → Files → the strip "design")<input type="file" id="stripFile" accept="image/*"></label>
       <button type="button" class="ghost" id="sampleBtn">Make a sample strip</button>
+      <button type="button" class="ghost" id="livingBtn">Make a Living strip</button>
     </div>
     <p class="muted" id="stripInfo">No strip yet.</p>
   </section>
@@ -101,8 +102,8 @@ let boxes = [] // [{ photo, x, y, w, h, rotate }], 0–1 of the strip's width/he
 let fileLayouts = []
 
 // PMS standard strips (compose.ts stripPreset): 600×1800, margin 30, gap 20, footer 230.
-function standardStrip(n) {
-  const [w, h, margin, gap, footer] = [600, 1800, 30, 20, 230]
+function standardStrip(n, footer = 230, margin = 30, gap = 20) {
+  const [w, h] = [600, 1800]
   const slotH = Math.floor((h - margin - footer - gap * (n - 1)) / n)
   return Array.from({ length: n }, (_, i) => ({ photo: i + 1, x: margin / w, y: (margin + i * (slotH + gap)) / h, w: (w - margin * 2) / w, h: slotH / h, rotate: 0 }))
 }
@@ -111,6 +112,7 @@ const LAYOUTS = {
   std3: { name: 'PMS standard 3-photo strip', aspect: 3, boxes: () => standardStrip(3) },
   file: { name: 'From a PMS layouts file…' },
   sample: { name: 'Sample strip (made here)', aspect: 3, boxes: () => standardStrip(4) },
+  living: { name: 'Living strip (made here)', aspect: 3, boxes: () => standardStrip(4, LIVING_FOOTER, LIVING_MARGIN, LIVING_GAP) },
 }
 for (const [id, l] of Object.entries(LAYOUTS)) $('layoutSel').append(new Option(l.name, id))
 
@@ -171,11 +173,129 @@ $('stripFile').addEventListener('change', async () => {
   strip = await loadImage(URL.createObjectURL(f))
   $('stripInfo').textContent = `${f.name}: ${strip.naturalWidth} × ${strip.naturalHeight} px.`
   if (!$('testName').value) $('testName').value = 'strip-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '').replace(/^(\d{8})(\d{4})$/, '$1-$2')
-  if ($('layoutSel').value === 'sample') $('layoutSel').value = 'std4'
+  if (['sample', 'living'].includes($('layoutSel').value)) $('layoutSel').value = 'std4'
   chooseLayout()
 })
 
 // A colourful strip with plenty of detail to recognize (tracking needs texture), drawn the same every time.
+const PALETTE = [['#0e66a3', '#7fc4f0'], ['#eb6547', '#ffd2a8'], ['#1d6b3f', '#b9e4a1'], ['#6a3fa0', '#e0c9ff']]
+function drawArt(ctx, b, i, rnd) {
+  const [x, y, w, h] = [b.x * 600, b.y * 1800, b.w * 600, b.h * 1800]
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  const g = ctx.createLinearGradient(x, y, x + w, y + h)
+  g.addColorStop(0, PALETTE[i][1])
+  g.addColorStop(1, PALETTE[i][0])
+  ctx.fillStyle = g
+  ctx.fillRect(x, y, w, h)
+  for (let k = 0; k < 70; k++) {
+    ctx.fillStyle = `hsla(${Math.floor(rnd() * 360)}, 70%, ${30 + rnd() * 50}%, ${0.5 + rnd() * 0.5})`
+    const s = 8 + rnd() * 60
+    const px = x + rnd() * w
+    const py = y + rnd() * h
+    if (k % 3 === 0) ctx.fillRect(px, py, s, s * (0.4 + rnd()))
+    else if (k % 3 === 1) {
+      ctx.beginPath()
+      ctx.arc(px, py, s / 2, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.beginPath()
+      ctx.moveTo(px, py)
+      ctx.lineTo(px + s, py + s * rnd())
+      ctx.lineTo(px + s * rnd(), py + s)
+      ctx.fill()
+    }
+  }
+  ctx.fillStyle = '#fff'
+  ctx.font = '800 150px Montserrat, Arial'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(String(i + 1), x + w / 2, y + h / 2)
+  ctx.restore()
+}
+
+// The Living strip of the plan (Dec 11): a detailed border (the scanner locks on to detail) and a Living QR that opens
+// this test on the phone. Its footer is taller so the QR is 20 mm wide (236 px at 300 dpi).
+const LIVING_FOOTER = 330
+const LIVING_MARGIN = 48 // 4 mm of patterned border round the photos
+const LIVING_GAP = 32
+const LIVING_QR = { x: 40, y: 1800 - LIVING_FOOTER + 24, w: 260, h: 260 } // the QR differs on every strip, so the design-only target covers it
+const SITE = location.hostname.endsWith('github.io') ? location.href.replace(/[^/]*$/, '') : 'https://alvarezjohnhendrix02.github.io/pms-living/'
+$('livingBtn').addEventListener('click', async () => {
+  const name = $('testName').value.trim() || 'living'
+  $('testName').value = name
+  const c = document.createElement('canvas')
+  c.width = 600
+  c.height = 1800
+  const ctx = c.getContext('2d')
+  let seed = 11
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  ctx.fillStyle = '#fffaf5'
+  ctx.fillRect(0, 0, 600, 1800)
+  const boxes4 = standardStrip(4, LIVING_FOOTER, LIVING_MARGIN, LIVING_GAP)
+  // border marks everywhere outside the photos and the QR: short lines, dots, rings and squares in club colours, never in a grid
+  const qrBox = LIVING_QR
+  const inside = (px, py, pad) => boxes4.some((b) => px > b.x * 600 - pad && px < (b.x + b.w) * 600 + pad && py > b.y * 1800 - pad && py < (b.y + b.h) * 1800 + pad) ||
+    (px > qrBox.x - pad - 10 && px < qrBox.x + qrBox.w + pad + 10 && py > qrBox.y - pad - 10 && py < qrBox.y + qrBox.h + pad + 10)
+  const ink = ['#0e66a3', '#eb6547', '#0b3d63', '#f2a33a']
+  for (let k = 0; k < 3200; k++) {
+    const px = rnd() * 600
+    const py = rnd() * 1800
+    if (inside(px, py, 6) || px > 600 - 4 || py > 1800 - 4) continue
+    ctx.fillStyle = ctx.strokeStyle = ink[Math.floor(rnd() * ink.length)]
+    ctx.lineWidth = 2 + rnd() * 2
+    const s = 4 + rnd() * 9
+    const kind = Math.floor(rnd() * 4)
+    ctx.beginPath()
+    if (kind === 0) {
+      const a = rnd() * Math.PI
+      ctx.moveTo(px, py)
+      ctx.lineTo(px + Math.cos(a) * s, py + Math.sin(a) * s)
+      ctx.stroke()
+    } else if (kind === 1) {
+      ctx.arc(px, py, s / 3, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (kind === 2) {
+      ctx.arc(px, py, s / 2, 0, Math.PI * 2)
+      ctx.stroke()
+    } else ctx.fillRect(px - s / 3, py - s / 3, (s * 2) / 3, (s * 2) / 3)
+  }
+  boxes4.forEach((b, i) => drawArt(ctx, b, i, rnd))
+  // Living QR: white quiet zone, then the code
+  const url = `${SITE}?t=${encodeURIComponent(name)}`
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(qrBox.x, qrBox.y, qrBox.w, qrBox.h)
+  const qr = window.qrcode(0, 'M')
+  qr.addData(url)
+  qr.make()
+  const n = qr.getModuleCount()
+  const cell = Math.floor((qrBox.w - 40) / n)
+  const off = qrBox.x + Math.floor((qrBox.w - cell * n) / 2)
+  ctx.fillStyle = '#111'
+  for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) ctx.fillRect(off + col * cell, qrBox.y + Math.floor((qrBox.h - cell * n) / 2) + r * cell, cell, cell)
+  // the words beside it, on a cream plate so they read over the border marks
+  ctx.fillStyle = '#fffaf5'
+  ctx.fillRect(318, qrBox.y, 252, qrBox.h)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = '#0e66a3'
+  ctx.font = '800 34px Montserrat, Arial'
+  ctx.fillText('LIVING', 330, qrBox.y + 52)
+  ctx.fillText('PHOTOS', 330, qrBox.y + 90)
+  ctx.fillStyle = '#eb6547'
+  ctx.font = '700 21px Montserrat, Arial'
+  ;['Scan me, then', 'point your phone', 'at this strip'].forEach((t, i) => ctx.fillText(t, 330, qrBox.y + 138 + i * 28))
+  ctx.fillStyle = '#6e675f'
+  ctx.font = '500 16px Montserrat, Arial'
+  ctx.fillText('AR0 test · ' + new Date().toDateString(), 330, qrBox.y + 238)
+  strip = await loadImage(c.toDataURL('image/jpeg', 0.92))
+  $('stripInfo').textContent = `Living strip: 600 × 1800 px (2 × 6 in at 300 dpi). Its QR opens ${url}`
+  $('layoutSel').value = 'living'
+  chooseLayout()
+})
+
 $('sampleBtn').addEventListener('click', async () => {
   const c = document.createElement('canvas')
   c.width = 600
@@ -289,12 +409,22 @@ function loadImage(src) {
 }
 
 // The strip at most 1000 px on its long side: plenty for recognition and much faster to compile.
-async function targetImage() {
+// covered = the photos painted over in one flat colour: a target made from the design alone (AR0 compares the two).
+async function targetImage(covered = false) {
   const k = Math.min(1, 1000 / Math.max(strip.naturalWidth, strip.naturalHeight))
   const c = document.createElement('canvas')
   c.width = Math.round(strip.naturalWidth * k)
   c.height = Math.round(strip.naturalHeight * k)
-  c.getContext('2d').drawImage(strip, 0, 0, c.width, c.height)
+  const ctx = c.getContext('2d')
+  ctx.drawImage(strip, 0, 0, c.width, c.height)
+  if (covered) {
+    ctx.fillStyle = '#d9d4cc'
+    for (const b of boxes) ctx.fillRect(b.x * c.width, b.y * c.height, b.w * c.width, b.h * c.height)
+    if ($('layoutSel').value === 'living') {
+      const k = c.width / 600
+      ctx.fillRect(LIVING_QR.x * k, LIVING_QR.y * k, LIVING_QR.w * k, LIVING_QR.h * k)
+    }
+  }
   return loadImage(c.toDataURL('image/png'))
 }
 
@@ -380,6 +510,17 @@ $('makeBtn').addEventListener('click', async () => {
     await compiler.compileImageTargets([await targetImage()], (p) => ($('prog').value = p * 0.7))
     const target = new Blob([await compiler.exportData()], { type: 'application/octet-stream' })
     const compileMs = Math.round(performance.now() - t0)
+    const living = $('layoutSel').value === 'living'
+    let designTarget = null
+    let designMs = 0
+    if (living) {
+      status('Making the design-only target (photos covered)…')
+      const t1 = performance.now()
+      const c2 = new Compiler()
+      await c2.compileImageTargets([await targetImage(true)], () => {})
+      designTarget = new Blob([await c2.exportData()], { type: 'application/octet-stream' })
+      designMs = Math.round(performance.now() - t1)
+    }
     const photos = [...new Set(boxes.map((b) => b.photo))].sort((a, b) => a - b)
     const files = [['target.mind', target]]
     const clipInfo = []
@@ -398,9 +539,25 @@ $('makeBtn').addEventListener('click', async () => {
       c.toBlob(r, 'image/jpeg', 0.92)
     })
     files.push(['strip.jpg', stripJpg])
+    if (designTarget) files.push(['target-design.mind', designTarget])
+    if (living) {
+      // the strip twice on one 4 × 6 in sheet, the way PMS prints strips: print it at 4 × 6 and cut it in half
+      const sheet = await new Promise((r) => {
+        const c = document.createElement('canvas')
+        c.width = 1200
+        c.height = 1800
+        const x = c.getContext('2d')
+        x.drawImage(strip, 0, 0, 600, 1800)
+        x.drawImage(strip, 600, 0, 600, 1800)
+        x.fillStyle = '#c8c2b8'
+        for (let y = 0; y < 1800; y += 24) x.fillRect(599, y, 2, 12)
+        c.toBlob(r, 'image/jpeg', 0.95)
+      })
+      files.push(['strip-4x6.jpg', sheet])
+    }
     const info = {
       app: 'PMS Living Photostrips', version: 1, kind: 'AR0 test', name, made: new Date().toISOString(),
-      strip: 'strip.jpg', target: 'target.mind', aspect: strip.naturalHeight / strip.naturalWidth,
+      strip: 'strip.jpg', target: 'target.mind', ...(designTarget && { designTarget: 'target-design.mind' }), aspect: strip.naturalHeight / strip.naturalWidth,
       clip: { seconds: CLIP.seconds, fps: CLIP.fps, hold: 1 },
       photos: photos.map((photo) => ({ photo, clip: `clip-${photo}.mp4`, boxes: boxes.filter((b) => b.photo === photo).map(({ x, y, w, h, rotate }) => ({ x, y, w, h, rotate })) })),
     }
@@ -408,9 +565,9 @@ $('makeBtn').addEventListener('click', async () => {
     status('Saving…')
     const where = await save(name, files)
     $('prog').value = 100
-    status(`${where} Target ${kb(target)} (made in ${(compileMs / 1000).toFixed(1)} s); clips ${clipInfo.join(', ')}.`, 'ok')
+    status(`${where} Target ${kb(target)} (made in ${(compileMs / 1000).toFixed(1)} s)${designTarget ? `; design-only target ${kb(designTarget)} (${(designMs / 1000).toFixed(1)} s)` : ''}; clips ${clipInfo.join(', ')}.`, 'ok')
     showDone(name)
-    window.__lastTest = { name, compileMs, target: target.size, clips: files.filter(([f]) => f.startsWith('clip')).map(([, b]) => b.size) }
+    window.__lastTest = { name, compileMs, target: target.size, designMs, design: designTarget?.size, clips: files.filter(([f]) => f.startsWith('clip')).map(([, b]) => b.size) }
   } catch (e) {
     status(`Not made: ${e instanceof Error ? e.message : String(e)}`, 'err')
   } finally {

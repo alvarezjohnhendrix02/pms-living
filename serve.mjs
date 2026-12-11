@@ -10,7 +10,7 @@ const PORT = Number(process.env.PORT) || 4190
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.mp4': 'video/mp4',
   '.jpg': 'image/jpeg', '.png': 'image/png', '.mind': 'application/octet-stream', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' }
 const NAME = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/
-const FILE = /^(ar\.json|target\.mind|strip\.jpg|clip-\d{1,2}\.mp4)$/
+const FILE = /^(ar\.json|target(-design)?\.mind|strip(-4x6)?\.jpg|clip-\d{1,2}\.mp4)$/
 const local = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
 
 http.createServer((req, res) => {

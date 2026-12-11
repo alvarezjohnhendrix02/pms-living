@@ -38,6 +38,19 @@ git push -u origin main
 Repository → Settings → Pages → Source: Deploy from a branch → `main` / root. The site is
 `https://<you>.github.io/pms-living/`. After each new test: `git add tests && git commit -m "Add test" && git push`.
 
+## The Living strip test (Dec 11 plan)
+
+The plan's Living strips carry their own QR that opens the scanner. `tests/living/` is that test, made with
+**Make a Living strip** in the kit: a patterned border, made-up pictures (no people) and a Living QR that opens
+`https://alvarezjohnhendrix02.github.io/pms-living/?t=living`.
+
+1. Print `tests/living/strip-4x6.jpg` as a **4 × 6 in** photo (full page, no borders) on the club's usual photo paper and
+   cut it in half along the dashed line: two identical strips, as PMS prints them.
+2. Scan the strip's QR with the phone camera, tap **Start**, allow the camera and point at the strip.
+3. Back on the start screen, tap **Test: design-only target** and do it again. That target was made with the pictures
+   and the QR covered, as if one target served every strip of the design. If it works as well, PMS can make it once
+   per design instead of once per guest.
+
 ## Test on phones
 
 Open `https://<you>.github.io/pms-living/?t=<name>&debug` (the kit shows a QR code for it), tap **Start**, allow the

@@ -57,6 +57,7 @@ button.ghost { background: transparent; color: var(--blue); border-color: var(--
   <p>Point your phone at your printed photo strip and watch the moments before each photo.</p>
   <button type="button" id="startBtn" disabled>Loading…</button>
   <button type="button" class="link" id="listBtn">Watch without the camera</button>
+  <a class="link" id="targetLink" hidden></a>
 </div>
 
 <div class="screen" id="msg" hidden>
@@ -120,6 +121,16 @@ const clips = info.photos.map((p) => {
   v.src = base + p.clip
   return { ...p, video: v, planes: [], dist: Infinity }
 })
+// AR0: a Living strip test has a second target made from the design alone (photos covered); this link swaps them.
+const useDesign = q.has('design') && !!info.designTarget
+if (info.designTarget) {
+  const other = new URLSearchParams(location.search)
+  if (useDesign) other.delete('design')
+  else other.set('design', '')
+  $('targetLink').href = '?' + other.toString().replace(/design=(&|$)/, 'design$1')
+  $('targetLink').textContent = useDesign ? 'Test: whole-strip target' : 'Test: design-only target'
+  $('targetLink').hidden = false
+}
 $('startBtn').disabled = false
 $('startBtn').textContent = 'Start'
 
@@ -199,7 +210,7 @@ async function startAR() {
   $('start').hidden = true
   if (q.has('fake')) fakeCamera()
   const mind = new MindARThree({
-    container: $('ar'), imageTargetSrc: base + info.target, uiScanning: 'no', uiError: 'no', uiLoading: 'yes',
+    container: $('ar'), imageTargetSrc: base + (useDesign ? info.designTarget : info.target), uiScanning: 'no', uiError: 'no', uiLoading: 'yes',
     filterMinCF: num('cf'), filterBeta: num('beta'), missTolerance: num('miss'), warmupTolerance: num('warm'),
   })
   const { renderer, scene, camera } = mind
@@ -294,7 +305,7 @@ if (debug) {
     lastFps = frames * 2
     frames = 0
     $('debug').textContent = [
-      `test ${testId} · ${clips.length} photos`,
+      `test ${testId} · ${clips.length} photos · ${useDesign ? 'design-only' : 'whole-strip'} target`,
       `fps ${lastFps}`,
       `strip ${found ? 'FOUND' : 'looking'}${foundAt && times.cameraOn ? ` (first in ${((foundAt - times.cameraOn) / 1000).toFixed(1)} s)` : ''}`,
       `playing ${focus ? `photo ${focus.photo}${pinned ? ' (tapped)' : ''}` : '–'}`,
