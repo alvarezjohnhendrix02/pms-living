@@ -96,6 +96,7 @@ const $ = (id) => document.getElementById(id)
 const PAPERS = { strip: [600, 1800], '4r': [1200, 1800], '4r-wide': [1800, 1200], '5x7': [1500, 2100], '5x7-wide': [2100, 1500],
   a4: [2480, 3508], 'a4-wide': [3508, 2480], custom: [1200, 1800], receipt: [850, 2362] }
 const CLIP = { seconds: 4, fps: 30, long: 640 } // 3 s of "coming alive" + 1 s holding on the exact printed photo
+const STRIP_CLIP_W = 540 // the whole-strip video: 540 × 1620 for a 2 × 6 in strip
 
 let strip = null // HTMLImageElement of the strip
 let boxes = [] // [{ photo, x, y, w, h, rotate }], 0–1 of the strip's width/height
@@ -471,6 +472,52 @@ async function testClip(box, photo) {
   })
 }
 
+// The whole strip as one video (owner, Dec 11: AR the whole strip, not single photos): the printed strip with every
+// photo's stand-in preparation clip in its box, all landing on the printed photos at 3 s, then 1 s held still.
+async function stripClip() {
+  const W = strip.naturalWidth
+  const H = strip.naturalHeight
+  const k = STRIP_CLIP_W / W
+  const c = document.createElement('canvas')
+  c.width = STRIP_CLIP_W
+  c.height = Math.round((H * k) / 2) * 2
+  const ctx = c.getContext('2d')
+  const ease = (t) => 1 - Math.pow(1 - t, 3)
+  return encodeMp4(c, CLIP.seconds * CLIP.fps, CLIP.fps, (i) => {
+    const t = i / CLIP.fps
+    ctx.drawImage(strip, 0, 0, c.width, c.height)
+    boxes.forEach((b, n) => {
+      // each photo starts a little apart, like guests getting ready, and all settle at 3 s
+      const p = ease(Math.min(1, Math.max(0, (t - 0.2 * (n % 3)) / (2.8 - 0.2 * (n % 3)))))
+      if (p >= 1) return
+      const [x, y, w, h] = [b.x * c.width, b.y * c.height, b.w * c.width, b.h * c.height]
+      const zoom = 1.35 - 0.35 * p
+      const sway = Math.sin(t * 3 + n) * 14 * (1 - p)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, w, h)
+      ctx.clip()
+      ctx.fillStyle = '#000'
+      ctx.fillRect(x, y, w, h)
+      ctx.filter = `saturate(${p.toFixed(3)}) brightness(${(0.8 + 0.2 * p).toFixed(3)})`
+      ctx.translate(x + w / 2 + sway, y + h / 2)
+      ctx.scale(zoom, zoom)
+      ctx.drawImage(strip, b.x * W, b.y * H, b.w * W, b.h * H, -w / 2, -h / 2, w, h)
+      ctx.restore()
+      ctx.save()
+      ctx.globalAlpha = 1 - p
+      ctx.fillStyle = 'rgba(14, 102, 163, 0.85)'
+      ctx.fillRect(x, y + h - 40, w, 40)
+      ctx.fillStyle = '#fff'
+      ctx.font = '700 20px Montserrat, Arial'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(`Getting ready · photo ${b.photo}`, x + w / 2, y + h - 20)
+      ctx.restore()
+    })
+  })
+}
+
 async function save(name, files) {
   if (['localhost', '127.0.0.1'].includes(location.hostname)) {
     for (const [file, blob] of files) {
@@ -539,6 +586,10 @@ $('makeBtn').addEventListener('click', async () => {
       c.toBlob(r, 'image/jpeg', 0.92)
     })
     files.push(['strip.jpg', stripJpg])
+    status('Making the whole-strip video…')
+    const wholeClip = await stripClip()
+    files.push(['strip-clip.mp4', wholeClip])
+    clipInfo.push(`whole strip ${kb(wholeClip)}`)
     if (designTarget) files.push(['target-design.mind', designTarget])
     if (living) {
       // the strip twice on one 4 × 6 in sheet, the way PMS prints strips: print it at 4 × 6 and cut it in half
@@ -557,7 +608,7 @@ $('makeBtn').addEventListener('click', async () => {
     }
     const info = {
       app: 'PMS Living Photostrips', version: 1, kind: 'AR0 test', name, made: new Date().toISOString(),
-      strip: 'strip.jpg', target: 'target.mind', ...(designTarget && { designTarget: 'target-design.mind' }), aspect: strip.naturalHeight / strip.naturalWidth,
+      strip: 'strip.jpg', stripClip: 'strip-clip.mp4', target: 'target.mind', ...(designTarget && { designTarget: 'target-design.mind' }), aspect: strip.naturalHeight / strip.naturalWidth,
       clip: { seconds: CLIP.seconds, fps: CLIP.fps, hold: 1 },
       photos: photos.map((photo) => ({ photo, clip: `clip-${photo}.mp4`, boxes: boxes.filter((b) => b.photo === photo).map(({ x, y, w, h, rotate }) => ({ x, y, w, h, rotate })) })),
     }

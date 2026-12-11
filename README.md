@@ -46,7 +46,9 @@ The plan's Living strips carry their own QR that opens the scanner. `tests/livin
 
 1. Print `tests/living/strip-4x6.jpg` as a **4 × 6 in** photo (full page, no borders) on the club's usual photo paper and
    cut it in half along the dashed line: two identical strips, as PMS prints them.
-2. Scan the strip's QR with the phone camera, tap **Start**, allow the camera and point at the strip.
+2. Scan the strip's QR with the phone camera, tap **Start**, allow the camera and point at the strip. The **whole strip**
+   comes alive at once (owner, Dec 11): one video over the whole strip, every photo playing its getting-ready clip in its
+   place and all of them settling on the printed photos together, then a moment held still, then again.
 3. Back on the start screen, tap **Test: design-only target** and do it again. That target was made with the pictures
    and the QR covered, as if one target served every strip of the design. If it works as well, PMS can make it once
    per design instead of once per guest.

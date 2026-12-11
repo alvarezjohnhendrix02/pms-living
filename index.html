@@ -121,6 +121,16 @@ const clips = info.photos.map((p) => {
   v.src = base + p.clip
   return { ...p, video: v, planes: [], dist: Infinity }
 })
+// The whole strip comes alive at once (owner, Dec 11): one video of the whole strip, each photo's preparation clip in
+// its place, all landing on the printed photos together. One video is also the lightest for the phone. ?one = the old
+// one-photo-at-a-time test, kept only to compare.
+const whole = info.stripClip && !q.has('one') ? { video: document.createElement('video'), plane: null } : null
+if (whole) {
+  const v = whole.video
+  Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous', src: base + info.stripClip })
+  v.setAttribute('playsinline', '')
+  v.setAttribute('webkit-playsinline', '')
+}
 // AR0: a Living strip test has a second target made from the design alone (photos covered); this link swaps them.
 const useDesign = q.has('design') && !!info.designTarget
 if (info.designTarget) {
@@ -138,6 +148,16 @@ $('startBtn').textContent = 'Start'
 function showList() {
   const box = $('clips')
   if (!box.children.length) {
+    if (info.stripClip) {
+      const fig = document.createElement('figure')
+      const v = document.createElement('video')
+      Object.assign(v, { src: base + info.stripClip, controls: true, muted: true, loop: true, playsInline: true })
+      v.setAttribute('playsinline', '')
+      const cap = document.createElement('figcaption')
+      cap.textContent = 'Your strip'
+      fig.append(v, cap)
+      box.append(fig)
+    }
     for (const c of clips) {
       const fig = document.createElement('figure')
       const v = document.createElement('video')
@@ -207,6 +227,7 @@ function setFocus(c) {
 async function startAR() {
   // A tap starts the camera; the same tap lets the phone play the clips later (iPhones need that).
   for (const c of clips) c.video.play().then(() => c.video.pause()).catch(() => {})
+  if (whole) whole.video.play().then(() => whole.video.pause()).catch(() => {})
   $('start').hidden = true
   if (q.has('fake')) fakeCamera()
   const mind = new MindARThree({
@@ -217,7 +238,14 @@ async function startAR() {
   const anchor = mind.addAnchor(0)
   // MindAR: the strip is 1 unit wide, centred, y up; its height is info.aspect units.
   const A = info.aspect
-  for (const c of clips) {
+  if (whole) {
+    const tex = new THREE.VideoTexture(whole.video)
+    tex.colorSpace = THREE.SRGBColorSpace
+    whole.plane = new THREE.Mesh(new THREE.PlaneGeometry(1, A), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false }))
+    whole.plane.position.set(0, 0, 0.001)
+    anchor.group.add(whole.plane)
+  }
+  for (const c of whole ? [] : clips) {
     const tex = new THREE.VideoTexture(c.video)
     tex.colorSpace = THREE.SRGBColorSpace
     for (const b of c.boxes) {
@@ -233,11 +261,13 @@ async function startAR() {
     found = true
     foundAt ||= Math.round(performance.now())
     $('hint').hidden = true
-    if (focus) focus.video.play().catch(() => {})
+    if (whole) whole.video.play().catch(() => {})
+    else if (focus) focus.video.play().catch(() => {})
   }
   anchor.onTargetLost = () => {
     found = false
     pinned = null
+    if (whole) whole.video.pause()
     if (focus) focus.video.pause()
     $('hint').hidden = false
   }
@@ -256,7 +286,7 @@ async function startAR() {
 
   // Tap a photo to play it (until the strip leaves the screen).
   $('ar').addEventListener('click', (e) => {
-    if (!found) return
+    if (!found || whole) return
     const x = (e.clientX / innerWidth) * 2 - 1
     const y = -(e.clientY / innerHeight) * 2 + 1
     let best = null
@@ -277,7 +307,8 @@ async function startAR() {
   const v = new THREE.Vector3()
   renderer.setAnimationLoop(() => {
     frames++
-    if (found) {
+    if (whole) whole.plane.material.opacity += ((found ? 1 : 0) - whole.plane.material.opacity) * 0.25
+    if (found && !whole) {
       let best = null
       for (const c of clips) {
         c.dist = Infinity
@@ -305,11 +336,11 @@ if (debug) {
     lastFps = frames * 2
     frames = 0
     $('debug').textContent = [
-      `test ${testId} · ${clips.length} photos · ${useDesign ? 'design-only' : 'whole-strip'} target`,
+      `test ${testId} · ${clips.length} photos · ${useDesign ? 'design-only' : 'whole-strip'} target · ${whole ? 'whole strip plays' : 'one photo at a time'}`,
       `fps ${lastFps}`,
       `strip ${found ? 'FOUND' : 'looking'}${foundAt && times.cameraOn ? ` (first in ${((foundAt - times.cameraOn) / 1000).toFixed(1)} s)` : ''}`,
-      `playing ${focus ? `photo ${focus.photo}${pinned ? ' (tapped)' : ''}` : '–'}`,
-      `clips ready ${clips.map((c) => c.video.readyState).join(' ')}`,
+      `playing ${whole ? (found ? 'the whole strip' : '–') : focus ? `photo ${focus.photo}${pinned ? ' (tapped)' : ''}` : '–'}`,
+      `clips ready ${whole ? `strip ${whole.video.readyState}` : clips.map((c) => c.video.readyState).join(' ')}`,
       `camera on ${times.cameraOn ? ((times.cameraOn - times.startTap) / 1000).toFixed(1) + ' s after tap' : '–'}`,
     ].join('\n')
   }, 500)
