@@ -232,9 +232,10 @@ async function startAR() {
   $('start').hidden = true
   if (q.has('fake')) fakeCamera()
   // Sharper camera (owner, Dec 11: "the camera is a bit blurry"): MindAR asks for the camera with no size, so phones give
-  // it 640 × 480 stretched over the screen. Ask for 1280 × 720 (?cam=1080 or ?cam=480 to compare) and keep focusing.
+  // it 640 × 480 stretched over the screen. Ask for 1920 × 1080 (owner's phone: sharp and smooth; ?cam=720 or ?cam=480 to
+  // compare) and keep focusing. A phone that cannot gives its nearest size.
   const CAMS = { 480: [640, 480], 720: [1280, 720], 1080: [1920, 1080] }
-  const [cw, ch] = CAMS[q.get('cam')] ?? CAMS[720]
+  const [cw, ch] = CAMS[q.get('cam')] ?? CAMS[1080]
   const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
   navigator.mediaDevices.getUserMedia = (c) => ask(c && typeof c.video === 'object'
     ? { ...c, video: { ...c.video, width: { ideal: cw }, height: { ideal: ch }, advanced: [{ focusMode: 'continuous' }] } } : c)

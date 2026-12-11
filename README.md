@@ -66,5 +66,5 @@ camera and point at the printed strip. Write down for an iPhone and an Android p
 
 Tuning knobs for the test (add to the address): `cf` (smoothing, default 0.001: lower = steadier, slower),
 `beta` (default 1000: higher = follows faster), `miss` and `warm` (frames before lost/found, default 5).
-`cam` = camera size the page asks for: `720` (default, 1280 × 720), `1080` (sharper, more work for the phone) or `480`
+`cam` = camera size the page asks for: `1080` (default, 1920 × 1080: sharp and smooth on the owner's phone), `720` or `480`
 (what MindAR asked for by itself: blurry). The debug box shows the size the phone gave.
