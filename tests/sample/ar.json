@@ -1,0 +1,69 @@
+{
+  "app": "PMS Living Photostrips",
+  "version": 1,
+  "kind": "AR0 test",
+  "name": "sample",
+  "made": "2026-11-08T03:13:01.526Z",
+  "strip": "strip.jpg",
+  "target": "target.mind",
+  "aspect": 3,
+  "clip": {
+    "seconds": 4,
+    "fps": 30,
+    "hold": 1
+  },
+  "photos": [
+    {
+      "photo": 1,
+      "clip": "clip-1.mp4",
+      "boxes": [
+        {
+          "x": 0.05,
+          "y": 0.016666666666666666,
+          "w": 0.9,
+          "h": 0.20555555555555555,
+          "rotate": 0
+        }
+      ]
+    },
+    {
+      "photo": 2,
+      "clip": "clip-2.mp4",
+      "boxes": [
+        {
+          "x": 0.05,
+          "y": 0.23333333333333334,
+          "w": 0.9,
+          "h": 0.20555555555555555,
+          "rotate": 0
+        }
+      ]
+    },
+    {
+      "photo": 3,
+      "clip": "clip-3.mp4",
+      "boxes": [
+        {
+          "x": 0.05,
+          "y": 0.45,
+          "w": 0.9,
+          "h": 0.20555555555555555,
+          "rotate": 0
+        }
+      ]
+    },
+    {
+      "photo": 4,
+      "clip": "clip-4.mp4",
+      "boxes": [
+        {
+          "x": 0.05,
+          "y": 0.6666666666666666,
+          "w": 0.9,
+          "h": 0.20555555555555555,
+          "rotate": 0
+        }
+      ]
+    }
+  ]
+}
