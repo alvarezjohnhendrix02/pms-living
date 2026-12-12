@@ -4,38 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e66a3">
-<title>Living Photostrips</title>
+<meta name="robots" content="noindex">
+<title>Living Photos · The Photo Booth</title>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root { --bg: #fdf5ec; --surface: #fffaf5; --ink: #1b2733; --muted: #6e675f; --blue: #0e66a3; --coral: #eb6547; --no: #b3261e; }
+/* The scanner page of Living Photos (PMS AR5): a guest scans the QR on their Living strip, points the phone at the strip,
+   and the whole strip comes alive. The clips come from the club's photo sharing script, by the guest's code. */
+:root { --bg: #fdf5ec; --ink: #1b2733; --muted: #6e675f; --blue: #0e66a3; --coral: #eb6547; --ratio: 0.3333; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 16px/1.5 Montserrat, 'Segoe UI', Arial, sans-serif; overflow: hidden; }
 #ar { position: fixed; inset: 0; }
-.screen { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+.screen { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); text-align: center; overflow-y: auto; }
 .screen[hidden] { display: none; }
-.screen h1 { margin: 0; color: var(--blue); font-size: 30px; font-weight: 800; line-height: 1.15; }
+.screen h1 { margin: 0; color: var(--blue); font-size: 30px; font-weight: 800; line-height: 1.15; max-width: 16ch; }
 .screen p { margin: 0; max-width: 34ch; color: var(--muted); }
+.small { font-size: 14px; }
 .mark { font: 800 13px/1 Montserrat, Arial; letter-spacing: .14em; color: var(--coral); text-transform: uppercase; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 button { font: inherit; min-height: 52px; border-radius: 999px; border: 2px solid var(--coral); background: var(--coral); color: #fff; font-weight: 800; padding: 0 32px; font-size: 18px; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
 button.ghost { background: transparent; color: var(--blue); border-color: var(--blue); font-size: 16px; min-height: 46px; }
-.link { background: none; border: 0; color: var(--blue); text-decoration: underline; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 8px; }
+.link { background: none; border: 0; color: var(--blue); text-decoration: underline; font-size: 16px; font-weight: 700; min-height: 44px; padding: 0 8px; display: inline-flex; align-items: center; }
+.note { max-width: 34ch; font-size: 14px; color: var(--ink); border: 2px solid var(--coral); border-radius: 12px; padding: 10px 14px; }
+.note[hidden] { display: none; }
+#guide { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#guide .frame { height: min(70vh, calc(80vw / var(--ratio))); aspect-ratio: var(--ratio); border: 3px dashed rgba(255, 255, 255, .9); border-radius: 10px; }
 #hint { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 5; width: min(92vw, 420px);
-  background: rgba(255, 250, 245, .94); border-radius: 14px; padding: 12px 16px; text-align: center; font-size: 15px; font-weight: 600; color: var(--ink); }
+  background: rgba(253, 245, 236, .95); border-radius: 14px; padding: 12px 16px; text-align: center; font-size: 15px; font-weight: 600; }
 #hint b { color: var(--blue); }
-#topbar { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px; z-index: 6; display: flex; gap: 8px; }
-#topbar button { min-height: 44px; font-size: 14px; padding: 0 16px; background: rgba(255, 250, 245, .92); color: var(--blue); border-color: rgba(255, 250, 245, .92); }
-#playing { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 6; background: var(--coral); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 14px; }
-#playing[hidden], #hint[hidden], #topbar[hidden] { display: none; }
-#list .clips { display: grid; gap: 18px; width: min(100%, 460px); }
-#list figure { margin: 0; display: grid; gap: 6px; }
-#list video { width: 100%; border-radius: 10px; background: #000; }
-#list figcaption { font-weight: 700; color: var(--blue); }
+#topbar { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 6; display: flex; justify-content: space-between; gap: 8px; }
+#topbar button { min-height: 44px; font-size: 15px; padding: 0 18px; background: rgba(253, 245, 236, .95); color: var(--blue); border-color: rgba(253, 245, 236, .95); }
+#topbar #closeBtn { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
+#guide[hidden], #hint[hidden], #topbar[hidden] { display: none; }
 #list { justify-content: flex-start; }
-#debug { position: fixed; left: 8px; top: calc(60px + env(safe-area-inset-top)); z-index: 7; margin: 0; padding: 8px 10px; background: rgba(0, 0, 0, .7); color: #9ef0b6;
+#list .clips { display: grid; gap: 22px; width: min(100%, 460px); }
+#list figure { margin: 0; display: grid; gap: 6px; }
+#list video { width: 100%; max-height: 70vh; border-radius: 10px; background: #000; }
+#list figcaption { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--blue); }
+#list figcaption a { color: var(--coral); }
+#debug { position: fixed; left: 8px; top: calc(64px + env(safe-area-inset-top)); z-index: 7; margin: 0; padding: 8px 10px; background: rgba(0, 0, 0, .7); color: #9ef0b6;
   font: 12px/1.4 ui-monospace, Consolas, monospace; border-radius: 8px; pointer-events: none; white-space: pre; }
 #debug[hidden] { display: none; }
-/* MindAR's own loading screen in the club colours */
 .mindar-ui-overlay { background: rgba(253, 245, 236, .85) !important; }
 </style>
 <script type="importmap">
@@ -50,312 +60,416 @@ button.ghost { background: transparent; color: var(--blue); border-color: var(--
 </head>
 <body>
 <div id="ar"></div>
+<div id="guide" hidden><div class="frame"></div></div>
 
-<div class="screen" id="start">
+<div class="screen" id="wait">
+  <span class="mark">The Photo Booth · Living Photos</span>
+  <h1>Living Photos</h1>
+  <p>Getting your strip ready…</p>
+</div>
+
+<div class="screen" id="start" hidden>
   <span class="mark">The Photo Booth · Living Photos</span>
   <h1>Bring your strip to life</h1>
-  <p>Point your phone at your printed photo strip and watch the moments before each photo.</p>
-  <button type="button" id="startBtn" disabled>Loading…</button>
-  <button type="button" class="link" id="listBtn">Watch without the camera</button>
-  <a class="link" id="targetLink" hidden></a>
+  <p>Point your phone at your printed strip and every photo plays the moments before it.</p>
+  <p class="note" id="inapp" hidden>For the camera, open this page in Safari or Chrome: tap ⋯ or the share button, then Open in browser.</p>
+  <p class="note" id="noAR" hidden>This phone cannot show them over the strip. You can still watch them here.</p>
+  <div class="actions">
+    <button type="button" id="startBtn" disabled>Loading…</button>
+    <button type="button" class="link" id="listBtn">Watch them here</button>
+    <a class="link" id="photosLink">Download your photos</a>
+  </div>
+  <p class="small" id="until"></p>
 </div>
 
 <div class="screen" id="msg" hidden>
-  <span class="mark">Living Photos</span>
+  <span class="mark">The Photo Booth · Living Photos</span>
   <h1 id="msgTitle"></h1>
   <p id="msgText"></p>
-  <button type="button" class="ghost" id="msgList" hidden>Watch without the camera</button>
+  <div class="actions" id="msgActions"></div>
 </div>
 
 <div class="screen" id="list" hidden>
-  <span class="mark">Living Photos</span>
-  <h1>Your moments</h1>
+  <span class="mark">The Photo Booth · Living Photos</span>
+  <h1>Your Living Photos</h1>
+  <p class="small" id="listUntil"></p>
   <div class="clips" id="clips"></div>
   <button type="button" class="ghost" id="backBtn">Back</button>
 </div>
 
-<div id="hint" hidden>Hold your <b>whole strip</b> in view, about 20–30 cm away. Tilt it a little if it shines.</div>
-<div id="playing" hidden></div>
-<div id="topbar" hidden><button type="button" id="listBtn2">List</button></div>
+<div id="hint" hidden>Fit your <b>whole strip</b> in the frame, about 20–30 cm away. Tilt it a little if it shines.</div>
+<div id="topbar" hidden><button type="button" id="listBtn2">Watch them here</button><button type="button" id="closeBtn" aria-label="Close the camera" title="Close the camera">×</button></div>
 <pre id="debug" hidden></pre>
 
 <script type="module">
-import * as THREE from 'three'
-import { MindARThree } from 'mindar-image-three'
-
 const $ = (id) => document.getElementById(id)
 const q = new URLSearchParams(location.search)
-const testId = (q.get('t') || 'sample').replace(/[^A-Za-z0-9-]/g, '').slice(0, 40)
-const base = `tests/${testId}/`
-const debug = q.has('debug')
-const num = (k) => (q.has(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null)
+// Test strips (?t=<test>) are on the test page.
+const testStrip = q.has('t') && !q.has('s')
+if (testStrip) location.replace('test.html' + location.search)
 
-function message(title, text, list = false) {
+// The guest's code and the club's photo sharing script. The QR carries only the script's id (and a school domain); the
+// address is rebuilt here, so a QR can never make this page ask anyone but script.google.com. On this computer only,
+// ?data= points at a local test copy of the script.
+const code = q.get('s') || ''
+const local = ['localhost', '127.0.0.1'].includes(location.hostname)
+function scriptUrl() {
+  if (local && q.get('data')) return q.get('data')
+  const d = q.get('d') || ''
+  const a = q.get('a') || ''
+  if (!/^[A-Za-z0-9_-]{20,120}$/.test(d)) return ''
+  return `https://script.google.com/${/^[a-z0-9.-]{3,100}$/i.test(a) ? `a/macros/${a}` : 'macros'}/s/${d}/exec`
+}
+const script = scriptUrl()
+const photosUrl = () => `${script}?s=${encodeURIComponent(code)}`
+const dateOf = (ms) => new Date(ms).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok/i.test(navigator.userAgent)
+
+const SCREENS = ['wait', 'start', 'msg', 'list']
+let screen = 'wait'
+function show(id) {
+  screen = id
+  for (const s of SCREENS) $(s).hidden = s !== id
+}
+function button(label, onclick, cls = '') {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.textContent = label
+  if (cls) b.className = cls
+  b.onclick = onclick
+  return b
+}
+function photosLink() {
+  const a = document.createElement('a')
+  a.className = 'link'
+  a.href = photosUrl()
+  a.textContent = 'Download your photos'
+  return a
+}
+function message(title, text, actions = []) {
   $('msgTitle').textContent = title
   $('msgText').textContent = text
-  $('msgList').hidden = !list
-  $('msg').hidden = false
-  $('start').hidden = true
+  $('msgActions').replaceChildren(...actions)
+  show('msg')
 }
 
-// The test: ar.json lists the strip's photos, each with its clip and where it sits on the strip (0–1 of width/height).
-let info
-let camSize = ''
-try {
-  const r = await fetch(base + 'ar.json', { cache: 'no-store' })
-  if (!r.ok) throw new Error(String(r.status))
-  info = await r.json()
-} catch {
-  message('Not ready yet', 'These living photos are not online yet. Open this link again a little later.')
-  throw new Error('no ar.json')
+// One answer about this code, then each file as data (so the videos can be drawn over the camera picture).
+async function ask(extra = {}) {
+  const r = await fetch(`${script}?${new URLSearchParams({ ar: code, ...extra })}`, { cache: 'no-store' })
+  if (!r.ok) throw new Error(`answer ${r.status}`)
+  return r.json()
+}
+const files = new Map()
+function fileUrl(name) {
+  if (!files.has(name)) {
+    files.set(name, ask({ f: name }).then((o) => {
+      if (!o.ok || !o.data) throw new Error(o.error || 'missing file')
+      const bin = atob(o.data)
+      const bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+      return URL.createObjectURL(new Blob([bytes], { type: o.type || 'application/octet-stream' }))
+    }).catch((e) => {
+      files.delete(name)
+      throw e
+    }))
+  }
+  return files.get(name)
 }
 
-const clips = info.photos.map((p) => {
-  const v = document.createElement('video')
-  v.muted = true
-  v.loop = true
-  v.playsInline = true
-  v.setAttribute('playsinline', '')
-  v.setAttribute('webkit-playsinline', '')
-  v.preload = 'auto'
-  v.crossOrigin = 'anonymous'
-  v.src = base + p.clip
-  return { ...p, video: v, planes: [], dist: Infinity }
-})
-// The whole strip comes alive at once (owner, Dec 11): one video of the whole strip, each photo's preparation clip in
-// its place, all landing on the printed photos together. One video is also the lightest for the phone. ?one = the old
-// one-photo-at-a-time test, kept only to compare.
-const whole = info.stripClip && !q.has('one') ? { video: document.createElement('video'), plane: null } : null
-if (whole) {
-  const v = whole.video
-  Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous', src: base + info.stripClip })
-  v.setAttribute('playsinline', '')
-  v.setAttribute('webkit-playsinline', '')
+let answer = null
+async function load() {
+  show('wait')
+  if (!/^[A-Za-z0-9]{12}$/.test(code) || !script) {
+    return message('This link is not complete', 'Scan the QR code on your strip again with your phone camera.')
+  }
+  try {
+    answer = await ask()
+  } catch {
+    return message('Could not load your Living Photos', 'Check your internet connection, then try again.', [button('Try Again', load)])
+  }
+  if (answer.state === 'waiting') {
+    return message('Your Living Photos are on the way', 'The booth puts them online as soon as it has internet. Scan the QR on your strip again a little later.',
+      [button('Try Again', load, 'ghost'), photosLink()])
+  }
+  if (answer.state === 'removed') return message('These Living Photos were removed', 'The booth staff took them off this link.')
+  if (answer.state === 'expired') {
+    return message('Your Living Photos have ended', `They were online until ${dateOf(answer.until)}.`, [photosLink()])
+  }
+  if (answer.state !== 'ready' || !answer.info) return message('This link is not complete', 'Scan the QR code on your strip again with your phone camera.')
+  ready()
 }
-// AR0: a Living strip test has a second target made from the design alone (photos covered); this link swaps them.
-const useDesign = q.has('design') && !!info.designTarget
-if (info.designTarget) {
-  const other = new URLSearchParams(location.search)
-  if (useDesign) other.delete('design')
-  else other.set('design', '')
-  $('targetLink').href = '?' + other.toString().replace(/design=(&|$)/, 'design$1')
-  $('targetLink').textContent = useDesign ? 'Test: whole-strip target' : 'Test: design-only target'
-  $('targetLink').hidden = false
-}
-$('startBtn').disabled = false
-$('startBtn').textContent = 'Start'
 
-// Plain list of the clips: for phones or browsers without AR, and for anyone who prefers it.
+function webgl() {
+  try {
+    const c = document.createElement('canvas')
+    return !!(c.getContext('webgl2') || c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
+let targetUrl = ''
+const strip = document.createElement('video')
+Object.assign(strip, { muted: true, loop: true, playsInline: true, preload: 'auto' })
+strip.setAttribute('playsinline', '')
+strip.setAttribute('webkit-playsinline', '')
+
+function ready() {
+  const info = answer.info
+  document.documentElement.style.setProperty('--ratio', String(info.aspect || 0.3333))
+  $('until').textContent = `Online until ${dateOf(answer.until)}`
+  $('listUntil').textContent = `Online until ${dateOf(answer.until)}. Save the ones you want to keep.`
+  $('photosLink').href = photosUrl()
+  $('inapp').hidden = !inApp
+  show('start')
+  if (!navigator.mediaDevices?.getUserMedia || !webgl()) {
+    $('startBtn').hidden = true
+    $('noAR').hidden = false
+    $('listBtn').className = ''
+    return
+  }
+  $('startBtn').disabled = true
+  $('startBtn').textContent = 'Loading…'
+  // The AR code loads while the guest reads this screen, so Start opens the camera at once.
+  libs ||= Promise.all([import('three'), import('mindar-image-three')])
+  libs.catch(() => (libs = null))
+  Promise.all([fileUrl(info.target), fileUrl(info.strip), libs]).then(([t, v]) => {
+    targetUrl = t
+    strip.src = v
+    $('startBtn').disabled = false
+    $('startBtn').textContent = 'Start'
+    $('startBtn').dataset.retry = ''
+  }).catch(() => {
+    $('startBtn').disabled = false
+    $('startBtn').textContent = 'Could not load: Try Again'
+    $('startBtn').dataset.retry = '1'
+  })
+}
+
+// Watch them here: the whole strip, then each photo's clip, each with Save.
 function showList() {
   const box = $('clips')
   if (!box.children.length) {
-    if (info.stripClip) {
+    const info = answer.info
+    const items = [{ name: info.strip, label: 'Your strip', save: 'living-strip.mp4' },
+      ...info.photos.map((p) => ({ name: p.clip, label: `Photo ${p.photo}`, save: `living-photo-${p.photo}.mp4` }))]
+    for (const it of items) {
       const fig = document.createElement('figure')
       const v = document.createElement('video')
-      Object.assign(v, { src: base + info.stripClip, controls: true, muted: true, loop: true, playsInline: true })
+      Object.assign(v, { controls: true, muted: true, loop: true, playsInline: true })
       v.setAttribute('playsinline', '')
       const cap = document.createElement('figcaption')
-      cap.textContent = 'Your strip'
+      const label = document.createElement('span')
+      label.textContent = it.label
+      const save = document.createElement('a')
+      save.className = 'link'
+      save.textContent = 'Loading…'
+      cap.append(label, save)
       fig.append(v, cap)
       box.append(fig)
-    }
-    for (const c of clips) {
-      const fig = document.createElement('figure')
-      const v = document.createElement('video')
-      Object.assign(v, { src: base + c.clip, controls: true, muted: true, loop: true, playsInline: true })
-      v.setAttribute('playsinline', '')
-      const cap = document.createElement('figcaption')
-      cap.textContent = `Photo ${c.photo}`
-      fig.append(v, cap)
-      box.append(fig)
+      fileUrl(it.name).then((url) => {
+        v.src = url
+        save.href = url
+        save.download = it.save
+        save.textContent = 'Save'
+      }).catch(() => (save.textContent = 'Could not load'))
     }
   }
-  $('list').hidden = false
+  show('list')
 }
 $('listBtn').onclick = showList
-$('listBtn2').onclick = showList
-$('msgList').onclick = showList
 $('backBtn').onclick = () => {
-  $('list').hidden = true
   for (const v of $('clips').querySelectorAll('video')) v.pause()
+  show('start')
 }
 
-// Test only (?fake): a pretend camera that shows the strip moving a little, for checking on a computer.
-function fakeCamera() {
-  const img = new Image()
-  img.src = base + info.strip
-  const c = document.createElement('canvas')
-  c.width = 1280
-  c.height = 720
-  const ctx = c.getContext('2d')
+// ---------- the camera ----------
+// Sharp camera (owner, Dec 11): 1920 × 1080 with continuous focus; a phone that runs it below about 20 frames a second
+// goes down to 1280 × 720 once by itself.
+const CAMS = { 1080: [1920, 1080], 720: [1280, 720] }
+let camLevel = 1080
+let stepped = false
+if (navigator.mediaDevices?.getUserMedia) {
+  const realCamera = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+  navigator.mediaDevices.getUserMedia = (c) => {
+    const [w, h] = CAMS[camLevel]
+    if (local && q.has('fake')) return fakeCamera()
+    return realCamera(c && typeof c.video === 'object' ? { ...c, video: { ...c.video, width: { ideal: w }, height: { ideal: h }, advanced: [{ focusMode: 'continuous' }] } } : c)
+  }
+}
+// Test only, on this computer: ?fake=<picture of the strip on this site> (or plain ?fake: the strip video's last frame),
+// moving a little, instead of the camera.
+async function fakeCamera() {
+  let v
+  if (q.get('fake')) {
+    v = new Image()
+    v.src = q.get('fake')
+    await v.decode()
+    v.videoWidth = v.naturalWidth
+    v.videoHeight = v.naturalHeight
+  } else {
+    v = document.createElement('video')
+    Object.assign(v, { muted: true, playsInline: true, src: strip.src })
+    await new Promise((ok) => (v.onloadedmetadata = ok))
+    v.currentTime = Math.max(0, v.duration - 0.05)
+    await new Promise((ok) => (v.onseeked = ok))
+  }
+  const c = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 })
+  const g = c.getContext('2d')
   const t0 = performance.now()
   setInterval(() => {
     const t = (performance.now() - t0) / 1000
-    ctx.fillStyle = '#7d848c'
-    ctx.fillRect(0, 0, c.width, c.height)
-    if (!img.naturalWidth) return
-    const h = 660
-    const w = (h * img.naturalWidth) / img.naturalHeight
-    ctx.save()
-    ctx.translate(640 + Math.sin(t * 0.4) * (num('fakeMove') ?? 40), 360)
-    ctx.rotate(Math.sin(t * 0.3) * 0.08)
-    ctx.drawImage(img, -w / 2, -h / 2, w, h)
-    ctx.restore()
+    g.fillStyle = '#7d848c'
+    g.fillRect(0, 0, c.width, c.height)
+    const h = 1500
+    const w = (h * v.videoWidth) / v.videoHeight
+    g.save()
+    g.translate(540 + Math.sin(t * 0.4) * 30, 960)
+    g.rotate(Math.sin(t * 0.3) * 0.05)
+    g.drawImage(v, -w / 2, -h / 2, w, h)
+    g.restore()
   }, 33)
-  const stream = c.captureStream(30)
-  navigator.mediaDevices.getUserMedia = async () => stream
+  return c.captureStream(30)
 }
 
+let mind = null
 let found = false
-let focus = null // the clip playing
-let pinned = null // a photo the guest tapped
+let lostAt = 0
 let frames = 0
-let lastFps = 0
-let foundAt = 0
-const times = { page: Math.round(performance.now()) }
-
-function setFocus(c) {
-  if (focus === c) return
-  if (focus) focus.video.pause()
-  focus = c
-  if (!c) return $('playing').hidden = true
-  c.video.currentTime = 0
-  c.video.play().catch(() => {})
-  $('playing').textContent = `Photo ${c.photo}`
-  $('playing').hidden = false
-}
-
+let speedTimer = 0
+let THREE = null
+let libs = null
+let running = false
 async function startAR() {
-  // A tap starts the camera; the same tap lets the phone play the clips later (iPhones need that).
-  for (const c of clips) c.video.play().then(() => c.video.pause()).catch(() => {})
-  if (whole) whole.video.play().then(() => whole.video.pause()).catch(() => {})
-  $('start').hidden = true
-  if (q.has('fake')) fakeCamera()
-  // Sharper camera (owner, Dec 11: "the camera is a bit blurry"): MindAR asks for the camera with no size, so phones give
-  // it 640 × 480 stretched over the screen. Ask for 1920 × 1080 (owner's phone: sharp and smooth; ?cam=720 or ?cam=480 to
-  // compare) and keep focusing. A phone that cannot gives its nearest size.
-  const CAMS = { 480: [640, 480], 720: [1280, 720], 1080: [1920, 1080] }
-  const [cw, ch] = CAMS[q.get('cam')] ?? CAMS[1080]
-  const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
-  navigator.mediaDevices.getUserMedia = (c) => ask(c && typeof c.video === 'object'
-    ? { ...c, video: { ...c.video, width: { ideal: cw }, height: { ideal: ch }, advanced: [{ focusMode: 'continuous' }] } } : c)
-  const mind = new MindARThree({
-    container: $('ar'), imageTargetSrc: base + (useDesign ? info.designTarget : info.target), uiScanning: 'no', uiError: 'no', uiLoading: 'yes',
-    filterMinCF: num('cf'), filterBeta: num('beta'), missTolerance: num('miss'), warmupTolerance: num('warm'),
-  })
-  const { renderer, scene, camera } = mind
-  const anchor = mind.addAnchor(0)
-  // MindAR: the strip is 1 unit wide, centred, y up; its height is info.aspect units.
-  const A = info.aspect
-  if (whole) {
-    const tex = new THREE.VideoTexture(whole.video)
-    tex.colorSpace = THREE.SRGBColorSpace
-    whole.plane = new THREE.Mesh(new THREE.PlaneGeometry(1, A), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false }))
-    whole.plane.position.set(0, 0, 0.001)
-    anchor.group.add(whole.plane)
-  }
-  for (const c of whole ? [] : clips) {
-    const tex = new THREE.VideoTexture(c.video)
-    tex.colorSpace = THREE.SRGBColorSpace
-    for (const b of c.boxes) {
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false })
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h * A), mat)
-      mesh.position.set(b.x + b.w / 2 - 0.5, A / 2 - (b.y + b.h / 2) * A, 0.001)
-      mesh.rotation.z = (-(b.rotate || 0) * Math.PI) / 180
-      anchor.group.add(mesh)
-      c.planes.push(mesh)
-    }
-  }
-  anchor.onTargetFound = () => {
-    found = true
-    foundAt ||= Math.round(performance.now())
-    $('hint').hidden = true
-    if (whole) whole.video.play().catch(() => {})
-    else if (focus) focus.video.play().catch(() => {})
-  }
-  anchor.onTargetLost = () => {
-    found = false
-    pinned = null
-    if (whole) whole.video.pause()
-    if (focus) focus.video.pause()
-    $('hint').hidden = false
-  }
+  if ($('startBtn').dataset.retry) return ready()
+  $('startBtn').disabled = true
+  $('startBtn').textContent = 'Starting the camera…'
+  strip.play().then(() => strip.pause()).catch(() => {}) // this tap lets an iPhone play the video later
   try {
-    times.startTap = Math.round(performance.now())
-    await mind.start()
-    times.cameraOn = Math.round(performance.now())
-    camSize = mind.video ? `${mind.video.videoWidth} × ${mind.video.videoHeight}` : ''
+    if (!mind) {
+      const [three, { MindARThree }] = await (libs ||= Promise.all([import('three'), import('mindar-image-three')]))
+      THREE = three
+      mind = new MindARThree({ container: $('ar'), imageTargetSrc: targetUrl, uiScanning: 'no', uiError: 'no', uiLoading: 'yes' })
+      const anchor = mind.addAnchor(0)
+      const tex = new THREE.VideoTexture(strip)
+      tex.colorSpace = THREE.SRGBColorSpace
+      // The target is 1 unit wide, centred, y up; the strip video covers it exactly.
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1 / (answer.info.aspect || 0.3333)),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false }))
+      plane.position.set(0, 0, 0.001)
+      anchor.group.add(plane)
+      mind.plane = plane
+      mind.anchor = anchor
+      anchor.onTargetFound = () => {
+        if (!running) return // a last frame from a camera that was just closed
+        found = true
+        if (performance.now() - lostAt > 1500) strip.currentTime = 0 // found again after a while: from the start
+        strip.play().catch(() => {})
+        $('hint').hidden = true
+        $('guide').hidden = true
+      }
+      anchor.onTargetLost = () => {
+        found = false
+        lostAt = performance.now()
+        strip.pause()
+        $('hint').hidden = !running
+        $('guide').hidden = !running
+      }
+    }
+    await run()
   } catch (e) {
-    const insecure = !window.isSecureContext
-    message('Camera not available',
-      insecure ? 'Open this page with its https:// address.' : 'Allow the camera for this page (in Safari: aA → Website Settings → Camera; in Chrome: the lock icon → Permissions), then reload. In Messenger or Instagram, open the link in Safari or Chrome.', true)
-    return
+    console.warn(e)
+    $('startBtn').disabled = false
+    $('startBtn').textContent = 'Start'
+    return cameraBlocked()
   }
+  show(null)
   $('hint').hidden = false
+  $('guide').hidden = false
   $('topbar').hidden = false
-
-  // Tap a photo to play it (until the strip leaves the screen).
-  $('ar').addEventListener('click', (e) => {
-    if (!found || whole) return
-    const x = (e.clientX / innerWidth) * 2 - 1
-    const y = -(e.clientY / innerHeight) * 2 + 1
-    let best = null
-    let bestD = 0.6
-    const v = new THREE.Vector3()
-    for (const c of clips) for (const m of c.planes) {
-      m.getWorldPosition(v).project(camera)
-      const d = Math.hypot(v.x - x, v.y - y)
-      if (d < bestD) [best, bestD] = [c, d]
-    }
-    if (best) {
-      pinned = best
-      setFocus(best)
-    }
-  })
-
-  // Each frame: the photo nearest the middle of the screen plays (a tapped one wins); the others stay printed.
-  const v = new THREE.Vector3()
+  watchSpeed()
+}
+// MindAR keeps the anchor "found" across stop and start (it would never say found again), so each start begins unfound.
+async function run() {
+  mind.anchor.visible = false
+  mind.anchor.group.visible = false
+  found = false
+  running = true
+  await mind.start()
+  loop()
+}
+function loop() {
+  const { renderer, scene, camera } = mind
   renderer.setAnimationLoop(() => {
     frames++
-    if (whole) whole.plane.material.opacity += ((found ? 1 : 0) - whole.plane.material.opacity) * 0.25
-    if (found && !whole) {
-      let best = null
-      for (const c of clips) {
-        c.dist = Infinity
-        for (const m of c.planes) {
-          m.getWorldPosition(v).project(camera)
-          if (Math.abs(v.x) <= 1.1 && Math.abs(v.y) <= 1.1) c.dist = Math.min(c.dist, Math.hypot(v.x, v.y * (innerHeight / innerWidth)))
-        }
-        if (c.dist < (best?.dist ?? Infinity)) best = c
-      }
-      const want = pinned ?? best
-      if (want && want !== focus && (!focus || pinned || want.dist < focus.dist - 0.12)) setFocus(want)
-    }
-    for (const c of clips) {
-      const to = found && c === focus ? 1 : 0
-      for (const m of c.planes) m.material.opacity += (to - m.material.opacity) * 0.25
-    }
+    mind.plane.material.opacity += ((found ? 1 : 0) - mind.plane.material.opacity) * 0.25
     renderer.render(scene, camera)
   })
 }
-$('startBtn').onclick = () => startAR()
+function watchSpeed() {
+  clearTimeout(speedTimer)
+  if (stepped || camLevel !== 1080) return
+  const f0 = frames
+  speedTimer = setTimeout(async () => {
+    if (screen !== null || (frames - f0) / 4 >= 20) return
+    stepped = true
+    camLevel = 720
+    await stopAR(false)
+    await run().catch(() => {})
+  }, 4000)
+}
+async function stopAR(back = true) {
+  clearTimeout(speedTimer)
+  running = false
+  found = false
+  strip.pause()
+  try {
+    mind?.stop()
+  } catch {
+    // already stopped
+  }
 
-if (debug) {
+  if (!back) return
+  $('hint').hidden = true
+  $('guide').hidden = true
+  $('topbar').hidden = true
+  $('startBtn').disabled = false
+  $('startBtn').textContent = 'Start'
+  show('start')
+}
+function cameraBlocked() {
+  const how = !window.isSecureContext ? 'Open this page with its https:// address.'
+    : inApp ? 'Open this page in Safari or Chrome: tap ⋯ or the share button, then Open in browser.'
+    : iphone ? 'Tap aA in the address bar → Website Settings → Camera → Allow, then Try Again.'
+    : 'Tap the icon beside the address → Permissions → Camera → Allow, then Try Again.'
+  message('The camera is blocked', how, [button('Try Again', () => location.reload()), button('Watch Them Here', showList, 'ghost')])
+}
+$('startBtn').onclick = () => startAR()
+$('listBtn2').onclick = async () => {
+  await stopAR(false)
+  $('hint').hidden = true
+  $('guide').hidden = true
+  $('topbar').hidden = true
+  $('startBtn').disabled = false
+  $('startBtn').textContent = 'Start'
+  showList()
+}
+$('closeBtn').onclick = () => stopAR()
+
+if (q.has('debug')) {
   $('debug').hidden = false
+  let last = 0
   setInterval(() => {
-    lastFps = frames * 2
-    frames = 0
-    $('debug').textContent = [
-      `test ${testId} · ${clips.length} photos · ${useDesign ? 'design-only' : 'whole-strip'} target · ${whole ? 'whole strip plays' : 'one photo at a time'}`,
-      `fps ${lastFps}`,
-      `strip ${found ? 'FOUND' : 'looking'}${foundAt && times.cameraOn ? ` (first in ${((foundAt - times.cameraOn) / 1000).toFixed(1)} s)` : ''}`,
-      `playing ${whole ? (found ? 'the whole strip' : '–') : focus ? `photo ${focus.photo}${pinned ? ' (tapped)' : ''}` : '–'}`,
-      `clips ready ${whole ? `strip ${whole.video.readyState}` : clips.map((c) => c.video.readyState).join(' ')}`,
-      `camera on ${times.cameraOn ? ((times.cameraOn - times.startTap) / 1000).toFixed(1) + ' s after tap' : '–'}${camSize ? ` · ${camSize}` : ''}`,
-    ].join('\n')
+    const fps = (frames - last) * 2
+    last = frames
+    const v = mind?.video
+    $('debug').textContent = [`fps ${fps} · camera ${v ? `${v.videoWidth} × ${v.videoHeight}` : '–'} (${camLevel})`,
+      `strip ${found ? 'FOUND' : 'looking'} · video ${strip.readyState} ${strip.paused ? 'paused' : 'playing'}`].join('\n')
   }, 500)
 }
-window.__living = { clips, state: () => ({ found, focus: focus?.photo ?? null, pinned: pinned?.photo ?? null, foundAt, times }) }
+window.__living = { state: () => ({ screen, found, frames, camLevel, playing: !strip.paused, answer: answer?.state }) }
+if (!testStrip) load()
 </script>
 </body>
 </html>
