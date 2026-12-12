@@ -1,4 +1,4 @@
-# Living Photostrips (PMS Beta Premium) — AR0 test
+# Living Photostrips (PMS Beta Premium): scanner page and AR0 test kit
 
 The viewer site for Living Photostrips: guests point a phone at a printed photo strip and each photo plays the moments
 before it was taken. This folder is separate from PMS and PMS Beta; GitHub Pages serves it as a static site.
@@ -9,7 +9,13 @@ place a clip exactly on each photo, and switch clips when you point at another p
 
 ## Files
 
-- `index.html`: the viewer. `?t=<test>` picks a test in `tests/`. Add `&debug` for frame rate and timings.
+- `index.html`: the guest scanner page (PMS AR5). A Living strip's QR opens `?s=<guest code>&d=<photo sharing script id>`
+  (`&a=<school domain>` for a school account's script). The page rebuilds the script.google.com address from the id (a QR
+  can never point it anywhere else), asks the script `?ar=<code>` (ready / on the way / removed / ended), loads the
+  guest's scan target and strip video as data, and plays the whole strip on the printed one. Also: Watch them here (each
+  clip with Save), Download your photos, Close. Test on this computer only: `&data=<local script address>` and
+  `&fake=<strip picture>` (a pretend camera), `&debug`. Old test links (`?t=`) go to `test.html`.
+- `test.html`: the AR0 test viewer. `?t=<test>` picks a test in `tests/`. Add `&debug` for frame rate and timings.
 - `prepare.html`: the test kit. Turns a strip image into a test: AR target, photo positions, one test clip per photo.
 - `serve.mjs`: local server for the kit (http://localhost:4190, saves into `tests/`, this computer only).
 - `Test kit.bat`: starts the server and opens the kit in Chrome.
