@@ -37,6 +37,11 @@ button.ghost { background: transparent; color: var(--blue); border-color: var(--
 #topbar button { min-height: 44px; font-size: 15px; padding: 0 18px; background: rgba(253, 245, 236, .95); color: var(--blue); border-color: rgba(253, 245, 236, .95); }
 #topbar #closeBtn { width: 44px; padding: 0; font-size: 26px; line-height: 1; }
 #guide[hidden], #hint[hidden], #topbar[hidden] { display: none; }
+/* The club's pictures over the camera (PMS: Living Photos → Camera screen), fixed on the screen, inside its safe area,
+   under the frame, hint and buttons, never taking a tap. */
+#deco { position: fixed; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); left: 0; right: 0; z-index: 3; pointer-events: none; }
+#deco[hidden] { display: none; }
+#deco img { position: absolute; height: auto; }
 #list { justify-content: flex-start; }
 #list .clips { display: grid; gap: 22px; width: min(100%, 460px); }
 #list figure { margin: 0; display: grid; gap: 6px; }
@@ -60,6 +65,7 @@ button.ghost { background: transparent; color: var(--blue); border-color: var(--
 </head>
 <body>
 <div id="ar"></div>
+<div id="deco" hidden></div>
 <div id="guide" hidden><div class="frame"></div></div>
 
 <div class="screen" id="wait">
@@ -215,8 +221,36 @@ Object.assign(strip, { muted: true, loop: true, playsInline: true, preload: 'aut
 strip.setAttribute('playsinline', '')
 strip.setAttribute('webkit-playsinline', '')
 
+// The club's pictures from living.json (`screen`: shares of the screen). Only pictures sent as data are shown, never an
+// address, so a living.json can never make the page load something from elsewhere.
+const PICTURE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/
+function decorate(list) {
+  const box = $('deco')
+  box.replaceChildren()
+  const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null)
+  for (const p of Array.isArray(list) ? list.slice(0, 6) : []) {
+    if (!p || typeof p.src !== 'string' || p.src.length > 450000 || !PICTURE.test(p.src)) continue
+    const left = num(p.left, 0, 1)
+    const width = num(p.width, 0.02, 1)
+    const top = num(p.top, 0, 1)
+    const bottom = num(p.bottom, 0, 1)
+    if (left === null || width === null || (top === null && bottom === null)) continue
+    const img = new Image()
+    img.alt = ''
+    img.decoding = 'async'
+    img.src = p.src
+    img.style.left = `${left * 100}%`
+    img.style.width = `${width * 100}%`
+    if (top !== null) img.style.top = `${top * 100}%`
+    else img.style.bottom = `${bottom * 100}%`
+    img.style.opacity = String(num(p.opacity, 0.1, 1) ?? 1)
+    box.append(img)
+  }
+}
+
 function ready() {
   const info = answer.info
+  decorate(info.screen)
   document.documentElement.style.setProperty('--ratio', String(info.aspect || 0.3333))
   $('until').textContent = `Online until ${dateOf(answer.until)}`
   $('listUntil').textContent = `Online until ${dateOf(answer.until)}. Save the ones you want to keep.`
@@ -388,6 +422,7 @@ async function startAR() {
   $('hint').hidden = false
   $('guide').hidden = false
   $('topbar').hidden = false
+  $('deco').hidden = !$('deco').childElementCount
   watchSpeed()
 }
 // MindAR keeps the anchor "found" across stop and start (it would never say found again), so each start begins unfound.
@@ -431,6 +466,7 @@ async function stopAR(back = true) {
   }
 
   if (!back) return
+  $('deco').hidden = true
   $('hint').hidden = true
   $('guide').hidden = true
   $('topbar').hidden = true
@@ -448,6 +484,7 @@ function cameraBlocked() {
 $('startBtn').onclick = () => startAR()
 $('listBtn2').onclick = async () => {
   await stopAR(false)
+  $('deco').hidden = true
   $('hint').hidden = true
   $('guide').hidden = true
   $('topbar').hidden = true
